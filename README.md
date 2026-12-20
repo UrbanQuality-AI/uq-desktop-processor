@@ -21,9 +21,12 @@ The installable package is **`uq_desktop_processor`** (`pyproject.toml`); import
 
 ## Features
 
-- **Chinese postman / drive routes** — Cleaned Eulerian routes and **GPX** export for drive-based data collection.
+- **Rural postman / drive routes** — Required-street coverage with optional transit roads and **GPX** export.
 - **Road-based sampling** — Points along the network with configurable spacing and minimum separation.
 - **Imagery** — Batch download near sampling points via the Mapillary API, or use a folder of your own images.
+- **Panorama anonymization** — Face and license-plate blurring on equirectangular panoramas.
+- **Video panoramas** — Extract geotagged frames from video recordings using a GPX track and distance interval.
+- **Panorama views** — Four diagonal perspective crops with configurable size, FOV, pitch, and yaw.
 - **CLIP prefilter** — Move low-relevance frames to a `rejected` folder using thresholded semantic similarity.
 - **CLIP scoring** — Per-image scores on configurable axes (e.g. beauty, safety, wealth) via text prompts; aggregated summaries for GIS export.
 - **ViT / finetuned scoring** — Evaluation path for vision transformer models where configured (see GUI and `evaluation/finetuned_evaluator`).
@@ -139,8 +142,9 @@ data/
 uq-desktop-processor/
 ├── src/uq_desktop_processor/
 │   ├── __main__.py              # GUI entry
-│   ├── pipeline/                # UrbanQualityAIPipeline, defaults, CLI runner
+│   ├── pipeline/                # UrbanQualityAIPipeline, defaults, and helpers
 │   ├── evaluation/              # CLIP prefilter / evaluator, finetuned evaluator, shared utils
+│   ├── image_processing/        # panorama anonymization and perspective view cropping
 │   ├── layer_creation/          # vector export (GeoJSON, GPKG, …)
 │   ├── street_view_analysis/    # sampling, Mapillary, road graph, GPX / postman routes
 │   └── gui/                     # PySide6 shell, map view, module pages
