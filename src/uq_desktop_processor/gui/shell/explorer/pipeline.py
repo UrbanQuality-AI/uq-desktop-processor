@@ -399,21 +399,23 @@ class PipelineMixin(Base):
 
     def on_run_euler_routes(self) -> None:
         """
-        Run on run euler routes.
+        Launch rural-postman route generation using the current drive-route UI settings.
 
-        :return: Result of this step or updated UI/application state.
+        Validates the selected place, region, or road-network source, snapshots the
+        output folder and OSMnx cache toggle, then runs ``generate_clean_routes`` in
+        a background thread. On success, ``_on_euler_routes_done`` draws the map
+        layer and prints the GPX summary.
 
         Example::
-            In: on_run_euler_routes()
-            Out: UI/application state updated as intended.
+            In: explorer.on_run_euler_routes()
+            Out: background rural-postman job started
         """
         route_source = self.route_source_combo.currentData()
         kwargs: dict[str, Any] = {
-            "grid_size": (int(self.route_grid_cols.value()), int(self.route_grid_rows.value())),
-            "output_dir": self.route_out_edit.text().strip() or "routes_chinese_postman_gpx",
-            "consolidate_tolerance_m": float(self.route_consolidate_tol.value()),
+            "output_dir": self.route_out_edit.text().strip() or "routes_rural_postman_gpx",
             "use_cache": self.route_cache_check.isChecked(),
         }
+        # Exactly one source is forwarded; unused keys stay None
         if route_source == "place":
             city = self.route_city_edit.text().strip()
             if not city:
@@ -444,13 +446,13 @@ class PipelineMixin(Base):
 
         def task() -> EulerRoutesResult:
             """
-            Run task.
+            Run rural-postman generation with the snapshotted source arguments.
 
-            :return: Result of this step or updated UI/application state.
+            :return: ``EulerRoutesResult`` with GPX paths and map polylines.
 
             Example::
                 In: task()
-                Out: UI/application state updated as intended.
+                Out: EulerRoutesResult(...)
             """
             return generate_clean_routes(**kwargs)
 
@@ -458,21 +460,22 @@ class PipelineMixin(Base):
 
     def _on_euler_routes_done(self, result: Any) -> None:
         """
-        Run  on euler routes done.
+        Draw exported rural-postman polylines and print the GPX summary.
 
-        :param result: See caller/context.
-        :return: Result of this step or updated UI/application state.
+        :param result: ``EulerRoutesResult`` from the background job. Other
+            payloads are ignored.
 
         Example::
-            In: _on_euler_routes_done(result)
-            Out: UI/application state updated as intended.
+            In: self._on_euler_routes_done(result)
+            Out: map layer updated and GPX summary appended to the GUI console
         """
         if not isinstance(result, EulerRoutesResult):
             return
         self._last_euler_result = result
+        # Canvas overlay expects mutable lists of (lon, lat) vertices
         polylines = [list(polyline) for polyline in result.polylines_wgs84]
         self.map_canvas.update_euler_layer(polylines)
         self._append_data_science_section(
-            "Chinese postman / GPX drive routes",
+            "Rural postman / GPX drive routes",
             format_euler_routes_summary(result),
         )

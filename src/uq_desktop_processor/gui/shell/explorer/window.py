@@ -71,10 +71,7 @@ class UrbanQualityAIExplorer(
     route_region_path_edit: QLineEdit
     route_roads_path_edit: QLineEdit
     _route_input_field_label: QLabel
-    route_grid_cols: QSpinBox
-    route_grid_rows: QSpinBox
     route_out_edit: QLineEdit
-    route_consolidate_tol: QDoubleSpinBox
     route_cache_check: QCheckBox
     planner_source_combo: QComboBox
     _planner_input_stack: CompactStackedWidget

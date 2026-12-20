@@ -266,7 +266,7 @@ def pick_tooltip(*, layer_checked: dict[str, bool], layer_has_data: dict[str, bo
         }
     if layer_checked.get("euler", False) and layer_has_data.get("euler", False):
         return {
-            "html": "<b>{name}</b><br/>Euler / GPX",
+            "html": "<b>{name}</b><br/>Drive route / GPX",
             "style": {"backgroundColor": "#111", "color": "#00f2ff"},
         }
     if layer_checked.get("points", False) and layer_has_data.get("points", False):
