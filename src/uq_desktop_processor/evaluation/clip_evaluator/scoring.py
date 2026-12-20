@@ -137,7 +137,8 @@ def score_image(
             # Dot product measures similarity to direction vector
             delta: float = torch.dot(features, directions[category]).item()
             # Convert similarity into a probability using a sigmoid curve
-            probability: float = sigmoid_probability(delta, beta)
+            # Both inputs are float ⇒ return is float (union covers Tensor path)
+            probability: float = cast(float, sigmoid_probability(delta, beta))
             results[category] = {"delta": delta, "probability": probability}
 
         # Compute final overall score via weighted geometric mean

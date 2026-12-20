@@ -12,6 +12,27 @@ from typing import IO
 
 __all__ = ["configure_logging", "add_file_logging"]
 
+# Third-party loggers that spam DEBUG (e.g. PIL EXIF/GPS tag dumps per image).
+_NOISY_LOGGERS = (
+    "PIL",
+    "PIL.TiffImagePlugin",
+    "PIL.PngImagePlugin",
+    "PIL.Image",
+    "urllib3",
+    "matplotlib",
+    "filelock",
+    "httpx",
+    "httpcore",
+    "huggingface_hub",
+    "timm",
+)
+
+
+def _silence_noisy_loggers(min_level: int = logging.WARNING) -> None:
+    """Raise the level of chatty third-party loggers so app progress stays readable."""
+    for logger_name in _NOISY_LOGGERS:
+        logging.getLogger(logger_name).setLevel(min_level)
+
 
 COLORS = {
     "DEBUG": "\033[90m",
@@ -345,6 +366,7 @@ class LoggingConfigurator:
                 delattr(root, "_colored_logging_configured")
 
         if getattr(root, "_colored_logging_configured", False) and not replace_handlers:
+            _silence_noisy_loggers()
             if capture_warnings:
                 logging.captureWarnings(True)
             return
@@ -352,6 +374,7 @@ class LoggingConfigurator:
         root.setLevel(level)
         root.addHandler(HandlerFactory.stream_handler(stream, format_string, date_format))
         root._colored_logging_configured = True  # type: ignore[attr-defined]
+        _silence_noisy_loggers()
 
         if capture_warnings:
             logging.captureWarnings(True)

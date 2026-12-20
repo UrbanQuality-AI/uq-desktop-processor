@@ -128,7 +128,7 @@ def format_vit_summary(
     calibrators_spec = (pipeline_config.get("vit_calibrators_dir") or "").strip()
     calibrators_line = str(Path(calibrators_spec).expanduser().resolve()) if calibrators_spec else "(calibration off)"
     arch = (pipeline_config.get("vit_model_name") or "").strip()
-    image_size = int(pipeline_config.get("vit_image_size") or 224)
+    image_size = int(pipeline_config.get("vit_image_size") or 294)
     batch_size = int(pipeline_config.get("vit_batch_size") or 32)
     torch_device = str(pipeline_config.get("vit_torch_device") or "auto")
     lines: list[str] = [

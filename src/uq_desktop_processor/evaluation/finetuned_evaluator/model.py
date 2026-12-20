@@ -25,24 +25,23 @@ class ViTMultiHead(nn.Module):
         Out: initialized instance ready for use
     """
 
-    def __init__(self, model_name: str, num_outputs: int = 6, image_size: int = 224) -> None:
+    def __init__(self, model_name: str, num_outputs: int = 6) -> None:
         """
         Create model backbone and MLP head for fine-tuned scoring.
 
         :param model_name: timm model name for the backbone.
         :param num_outputs: Number of output targets.
-        :param image_size: Input image size used by the backbone.
 
         Example::
-            In: ViTMultiHead("vit_base_patch14_dinov2.lvd142m", num_outputs=6, image_size=224)
+            In: ViTMultiHead("vit_base_patch14_reg4_dinov2.lvd142m", num_outputs=6)
             Out: initialized module ready for forward passes
         """
         super().__init__()
         log.info("Initializing ViTMultiHead. Backbone: '%s'", model_name)
 
-        self.backbone = timm.create_model(
-            model_name, pretrained=True, num_classes=0, dynamic_img_size=True, img_size=image_size
-        )
+        # Weights come from the fine-tuned checkpoint; keep native DINOv2 pos_embed
+        # and let timm interpolate via dynamic_img_size during forward.
+        self.backbone = timm.create_model(model_name, pretrained=False, num_classes=0, dynamic_img_size=True)
         backbone_any = cast(Any, self.backbone)
 
         if hasattr(backbone_any, "num_features"):
@@ -68,15 +67,15 @@ class ViTMultiHead(nn.Module):
         :return: Predicted outputs ``(N, num_outputs)``.
 
         Example::
-            In: model.forward(torch.randn(2, 3, 224, 224))
+            In: model.forward(torch.randn(2, 3, 294, 294))
             Out: tensor with shape (2, num_outputs)
         """
         # Combine global CLS token with pooled patch context before the MLP head.
+        # Skip register tokens (DINOv2 reg4: num_prefix_tokens = 1 CLS + 4 registers).
         backbone_any = cast(Any, self.backbone)
         features = backbone_any.forward_features(x)
+        num_prefix = int(getattr(backbone_any, "num_prefix_tokens", 1))
         cls_token = features[:, 0]
-        patch_tokens = features[:, 1:]
-        pooled_patches = torch.mean(patch_tokens, dim=1)
-
-        combined = torch.cat([cls_token, pooled_patches], dim=1)
+        patch_tokens = features[:, num_prefix:].mean(dim=1)
+        combined = torch.cat([cls_token, patch_tokens], dim=1)
         return self.head(combined)

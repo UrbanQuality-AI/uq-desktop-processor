@@ -11,6 +11,7 @@ from uq_desktop_processor.evaluation import (
     evaluate_images_with_clip,
     prefilter_folder,
 )
+from uq_desktop_processor.evaluation.evaluation_utils import EvaluationResult
 from uq_desktop_processor.evaluation.finetuned_evaluator.run import evaluate_images_with_finetuned
 from uq_desktop_processor.layer_creation import export_point_layer
 from uq_desktop_processor.pipeline.defaults import DEFAULT_CONFIG
@@ -48,7 +49,7 @@ class UrbanQualityAIPipeline:
 
         self.roads_gdf = None
         self.points: list[tuple[float, float]] = []
-        self.evaluation_results = None
+        self.evaluation_results: EvaluationResult | None = None
 
         self._ensure_directories()
 
@@ -246,7 +247,7 @@ class UrbanQualityAIPipeline:
         self.log.info("Prefilter done. Kept: %s, rejected: %s", kept_count, rejected_count)
         return stats
 
-    def step_4_evaluate(self) -> dict[str, Any]:
+    def step_4_evaluate(self) -> EvaluationResult:
         """
         Step 4: run CLIP scoring for configured dimensions.
 
@@ -305,7 +306,7 @@ class UrbanQualityAIPipeline:
         self.log.info("Written to %s", saved_path)
         return str(saved_path)
 
-    def step_6_evaluate_vit(self) -> dict[str, Any]:
+    def step_6_evaluate_vit(self) -> EvaluationResult:
         """
         Step 6: run fine-tuned ViT scoring and export result layer.
 
@@ -339,8 +340,8 @@ class UrbanQualityAIPipeline:
         )
         output_layer_name = (self.config.get("vit_output_layer_name") or "").strip() or None
 
-        model_name = str(self.config.get("vit_model_name") or "vit_base_patch14_dinov2.lvd142m")
-        image_size = int(self.config.get("vit_image_size") or 224)
+        model_name = str(self.config.get("vit_model_name") or "vit_base_patch14_reg4_dinov2.lvd142m")
+        image_size = int(self.config.get("vit_image_size") or 294)
         batch_size = int(self.config.get("vit_batch_size") or 32)
         vit_torch_device = str(self.config.get("vit_torch_device") or "auto")
 

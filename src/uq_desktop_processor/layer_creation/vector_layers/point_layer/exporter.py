@@ -4,6 +4,7 @@ Exports scoring results to GeoJSON or GeoPandas-backed spatial files.
 
 import logging
 import os
+from collections.abc import Mapping
 from typing import Any
 
 from .converters import _results_to_feature_collection
@@ -14,7 +15,7 @@ log = logging.getLogger(__name__)
 
 
 def export_point_layer(
-    results: dict[str, Any], output_path: str, layer: str | None = None, categories: list[str] | None = None
+    results: Mapping[str, Any], output_path: str, layer: str | None = None, categories: list[str] | None = None
 ) -> str:
     """
     Export scoring results to a geospatial file.
