@@ -167,3 +167,80 @@ def format_vit_summary(
     if warnings:
         lines.append("Warnings: " + "; ".join(str(warning_message) for warning_message in warnings))
     return lines
+
+
+def format_anonymization_summary(stats: dict[str, Any]) -> list[str]:
+    """
+    Build console lines summarizing a batch panorama anonymization run.
+
+    :param stats: Dictionary produced by ``AnonymizationRunSummary.to_dict()``.
+    :return: Human-readable status lines for the GUI data-science pane.
+
+    Example::
+        In: format_anonymization_summary({"processed_images": 42, "device": "cuda"})
+        Out: ["Input folder: ...", "Processed now: 42", ..., "Device used: cuda"]
+    """
+    return [
+        f"Input folder: {stats.get('input_dir') or ''}",
+        f"Output folder: {stats.get('output_dir') or ''}",
+        f"Total images found: {int(stats.get('total_images') or 0)}",
+        f"Processed now: {int(stats.get('processed_images') or 0)}",
+        f"Skipped existing: {int(stats.get('skipped_images') or 0)}",
+        f"Failed: {int(stats.get('failed_images') or 0)}",
+        f"Blur faces: {'yes' if stats.get('blur_faces') else 'no'}",
+        f"Blur plates: {'yes' if stats.get('blur_plates') else 'no'}",
+        f"Overwrite mode: {'on' if stats.get('overwrite_existing') else 'off'}",
+        f"Device used: {stats.get('device') or 'unknown'}",
+    ]
+
+
+def format_panorama_views_summary(stats: dict[str, Any]) -> list[str]:
+    """
+    Build console lines summarizing a batch panorama-to-views run.
+
+    :param stats: Dictionary produced by ``ViewCropRunSummary.to_dict()``.
+    :return: Human-readable status lines for the GUI data-science pane.
+
+    Example::
+        In: format_panorama_views_summary({"processed_images": 12, "views_written": 48})
+        Out: ["Input folder: ...", "Processed now: 12", "Views written: 48", ...]
+    """
+    return [
+        f"Input folder: {stats.get('input_dir') or ''}",
+        f"Output folder: {stats.get('output_dir') or ''}",
+        f"Total panoramas found: {int(stats.get('total_images') or 0)}",
+        f"Processed now: {int(stats.get('processed_images') or 0)}",
+        f"Skipped existing: {int(stats.get('skipped_images') or 0)}",
+        f"Failed: {int(stats.get('failed_images') or 0)}",
+        f"Views written: {int(stats.get('views_written') or 0)}",
+        f"Crop size: {int(stats.get('crop_size') or 0)} px",
+        f"FOV: {float(stats.get('fov_deg') or 0.0):.1f} deg",
+        f"Pitch: {float(stats.get('pitch_deg') or 0.0):.1f} deg",
+        f"Camera yaw offset: {float(stats.get('camera_yaw_offset') or 0.0):.1f} deg",
+        f"Overwrite mode: {'on' if stats.get('overwrite_existing') else 'off'}",
+        f"Recursive scan: {'on' if stats.get('recursive') else 'off'}",
+    ]
+
+
+def format_video_panoramas_summary(stats: dict[str, Any]) -> list[str]:
+    """
+    Build console lines summarizing a batch video-to-panorama extraction run.
+
+    :param stats: Dictionary produced by ``pipeline.run_video_panoramas()``.
+    :return: Human-readable status lines for the GUI data-science pane.
+
+    Example::
+        In: format_video_panoramas_summary({"frames_saved": 42, "videos_total": 3})
+        Out: ["Video input: ...", "Frames saved: 42", ...]
+    """
+    return [
+        f"Video input: {stats.get('video_input') or ''}",
+        f"GPX track: {stats.get('gpx_path') or ''}",
+        f"Output folder: {stats.get('output_dir') or ''}",
+        f"Videos processed: {int(stats.get('videos_total') or 0)}",
+        f"Videos skipped: {int(stats.get('videos_skipped') or 0)}",
+        f"Frames saved: {int(stats.get('frames_saved') or 0)}",
+        f"Interval: {float(stats.get('interval_meters') or 0.0):.1f} m",
+        f"GPX time offset: {float(stats.get('gpx_time_offset_hours') or 0.0):.2f} h",
+        f"Cancelled: {'yes' if stats.get('cancelled') else 'no'}",
+    ]

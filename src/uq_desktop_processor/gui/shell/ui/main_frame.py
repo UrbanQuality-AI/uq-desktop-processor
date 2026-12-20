@@ -61,11 +61,12 @@ def build_main_frame(explorer: "UrbanQualityAIExplorer") -> None:
             ("1", "Drive route"),
             ("2", "Sampling points"),
             ("3", "Mapillary download"),
-            ("4", "Panoramas → views"),
-            ("5", "CLIP prefilter"),
-            ("6", "ViT scoring"),
-            ("7", "Export results"),
-            ("8", "Validation"),
+            ("4", "Panorama anonymization"),
+            ("5", "Video panoramas"),
+            ("6", "Panoramas → views"),
+            ("7", "CLIP prefilter"),
+            ("8", "ViT scoring"),
+            ("9", "Export results"),
         ]
     ):
         sidebar_button = QPushButton(icon)
