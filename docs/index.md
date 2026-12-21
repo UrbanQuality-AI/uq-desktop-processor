@@ -10,9 +10,10 @@ It combines road-network sampling, optional Mapillary downloads (or your own ima
 
 ## Key Features
 
-- Chinese postman / drive routes with GPX export for efficient field coverage.
+- Rural postman / drive routes with GPX export for efficient field coverage.
 - Road-based sampling points with configurable spacing and minimum separation.
 - Mapillary image download near points, or processing of local image folders.
+- Panorama anonymization, GPX-synchronized video frame extraction, and diagonal perspective view cropping.
 - CLIP prefilter that moves low-relevance images to `rejected`.
 - CLIP prompt scoring on urban-quality axes (for example: beauty, safety, wealth).
 - Optional ViT / finetuned evaluation path.
