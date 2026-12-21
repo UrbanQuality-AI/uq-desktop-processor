@@ -1,10 +1,10 @@
 """
-Street-view analysis: road sampling, Mapillary download, and Euler route generation.
+Street-view analysis: road sampling, Mapillary download, and rural-postman route generation.
 """
 
-from .chinese_postman_routes import EulerRoutesResult, generate_clean_routes
 from .images_downloader import download_mapillary_images
 from .road_points_generator import build_points_pipeline
+from .rural_postman_routes import EulerRoutesResult, generate_clean_routes
 
 __all__ = [
     "EulerRoutesResult",

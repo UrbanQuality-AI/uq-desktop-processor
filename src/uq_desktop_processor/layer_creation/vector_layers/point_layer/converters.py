@@ -3,6 +3,7 @@ Converts evaluation result dicts into GeoJSON-like feature collections for expor
 """
 
 import logging
+from collections.abc import Mapping
 from typing import Any
 
 from . import defaults
@@ -125,7 +126,7 @@ def _build_feature(
 
 
 def _results_to_feature_collection(
-    results: dict[str, Any],
+    results: Mapping[str, Any],
     categories: list[str] | None = None,
     aliases: dict[str, str] | None = None,
 ) -> dict[str, Any]:
@@ -148,8 +149,9 @@ def _results_to_feature_collection(
     target_aliases = aliases if aliases is not None else getattr(defaults, "DEFAULT_ALIASES", {})
 
     images_list = results.get("images", []) or []
+    total_images = len(images_list)
 
-    log.debug("Converting %s results to GeoJSON features.", len(images_list))
+    log.info("Reading EXIF GPS and building features for %s images...", total_images)
 
     # Data shared between all features; also emitted in x_meta.
     global_metadata = {
@@ -161,8 +163,10 @@ def _results_to_feature_collection(
     }
 
     features_list: list[dict[str, Any]] = []
+    skipped_count = 0
+    progress_step = max(1, total_images // 20)  # ~every 5%
 
-    for image_entry in images_list:
+    for index, image_entry in enumerate(images_list, start=1):
         try:
             feature = _build_feature(
                 image_entry,
@@ -175,6 +179,16 @@ def _results_to_feature_collection(
             # Do not fail the entire export on a single bad filename or record.
             filename = image_entry.get("filename", "unknown")
             log.warning("Skipping '%s': %s", filename, exception)
+            skipped_count += 1
+
+        if index == total_images or index % progress_step == 0:
+            log.info(
+                "Export progress: %s/%s features built (%.0f%%), skipped=%s",
+                len(features_list),
+                total_images,
+                100.0 * index / total_images if total_images else 100.0,
+                skipped_count,
+            )
 
     if not features_list:
         log.warning("No features were generated during conversion (all input images failed or list was empty).")

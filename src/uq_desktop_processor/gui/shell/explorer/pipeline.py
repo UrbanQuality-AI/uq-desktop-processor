@@ -24,9 +24,12 @@ from PySide6.QtWidgets import (
 
 from uq_desktop_processor.evaluation.clip_prefilter.defaults import FILTER_PROMPTS as CLIP_PREFILTER_DEFAULT_PROMPTS
 from uq_desktop_processor.gui.shell.formatters import (
+    format_anonymization_summary,
     format_download_summary,
     format_euler_routes_summary,
+    format_panorama_views_summary,
     format_prefilter_summary,
+    format_video_panoramas_summary,
     format_vit_summary,
 )
 from uq_desktop_processor.gui.shell.worker import StepThread
@@ -75,14 +78,55 @@ class PipelineMixin(Base):
     progress_bar: QProgressBar
     run_buttons: Iterable[QPushButton]
     route_source_combo: QComboBox
-    route_grid_cols: QSpinBox
-    route_grid_rows: QSpinBox
     route_out_edit: QLineEdit
-    route_consolidate_tol: QDoubleSpinBox
     route_cache_check: QCheckBox
     route_city_edit: QLineEdit
     route_region_path_edit: QLineEdit
     route_roads_path_edit: QLineEdit
+    anonymizer_input_dir_edit: QLineEdit
+    anonymizer_output_dir_edit: QLineEdit
+    anonymizer_overwrite_check: QCheckBox
+    anonymizer_blur_faces_check: QCheckBox
+    anonymizer_blur_plates_check: QCheckBox
+    anonymizer_show_face_boxes_check: QCheckBox
+    anonymizer_show_plate_boxes_check: QCheckBox
+    anonymizer_show_vehicle_boxes_check: QCheckBox
+    anonymizer_confidence_face_spin: QDoubleSpinBox
+    anonymizer_confidence_plate_spin: QDoubleSpinBox
+    anonymizer_confidence_vehicle_spin: QDoubleSpinBox
+    anonymizer_min_face_size_spin: QSpinBox
+    anonymizer_max_box_size_spin: QSpinBox
+    anonymizer_blur_intensity_spin: QSpinBox
+    anonymizer_device_combo: QComboBox
+    anonymizer_num_save_threads_spin: QSpinBox
+    anonymizer_batch_size_spin: QSpinBox
+    views_input_dir_edit: QLineEdit
+    views_output_dir_edit: QLineEdit
+    views_crop_size_spin: QSpinBox
+    views_fov_spin: QDoubleSpinBox
+    views_pitch_spin: QDoubleSpinBox
+    views_camera_yaw_spin: QDoubleSpinBox
+    views_front_yaw_spin: QDoubleSpinBox
+    views_rear_yaw_spin: QDoubleSpinBox
+    views_recursive_check: QCheckBox
+    views_overwrite_check: QCheckBox
+    extract_video_edit: QLineEdit
+    extract_gpx_edit: QLineEdit
+    extract_output_edit: QLineEdit
+    extract_interval_spin: QDoubleSpinBox
+    extract_gpx_offset_spin: QDoubleSpinBox
+    extract_video_offset_spin: QDoubleSpinBox
+    extract_drift_spin: QDoubleSpinBox
+    extract_min_speed_spin: QDoubleSpinBox
+    extract_max_speed_spin: QDoubleSpinBox
+    extract_min_segment_spin: QDoubleSpinBox
+    extract_max_gap_spin: QDoubleSpinBox
+    extract_jpeg_quality_spin: QSpinBox
+    extract_include_first_check: QCheckBox
+    extract_subdir_combo: QComboBox
+    extract_selection_combo: QComboBox
+    extract_filename_regex_edit: QLineEdit
+    extract_filename_format_edit: QLineEdit
 
     pipeline: Any
     map_canvas: Any
@@ -163,6 +207,50 @@ class PipelineMixin(Base):
                 "vit_image_size": int(self.vit_image_size_spin.value()),
                 "vit_batch_size": int(self.vit_batch_size_spin.value()),
                 "vit_torch_device": self.vit_device_combo.currentData(),
+                "anonymizer_input_dir": self.anonymizer_input_dir_edit.text().strip(),
+                "anonymizer_output_dir": self.anonymizer_output_dir_edit.text().strip(),
+                "anonymizer_overwrite_existing": self.anonymizer_overwrite_check.isChecked(),
+                "anonymizer_blur_faces": self.anonymizer_blur_faces_check.isChecked(),
+                "anonymizer_blur_plates": self.anonymizer_blur_plates_check.isChecked(),
+                "anonymizer_show_face_boxes": self.anonymizer_show_face_boxes_check.isChecked(),
+                "anonymizer_show_plate_boxes": self.anonymizer_show_plate_boxes_check.isChecked(),
+                "anonymizer_show_vehicle_boxes": self.anonymizer_show_vehicle_boxes_check.isChecked(),
+                "anonymizer_confidence_face": float(self.anonymizer_confidence_face_spin.value()),
+                "anonymizer_confidence_plate": float(self.anonymizer_confidence_plate_spin.value()),
+                "anonymizer_confidence_vehicle": float(self.anonymizer_confidence_vehicle_spin.value()),
+                "anonymizer_min_face_size": int(self.anonymizer_min_face_size_spin.value()),
+                "anonymizer_max_box_size": int(self.anonymizer_max_box_size_spin.value()),
+                "anonymizer_blur_intensity": int(self.anonymizer_blur_intensity_spin.value()),
+                "anonymizer_device": self.anonymizer_device_combo.currentData(),
+                "anonymizer_num_save_threads": int(self.anonymizer_num_save_threads_spin.value()),
+                "anonymizer_batch_size": int(self.anonymizer_batch_size_spin.value()),
+                "views_input_dir": self.views_input_dir_edit.text().strip(),
+                "views_output_dir": self.views_output_dir_edit.text().strip(),
+                "views_crop_size": int(self.views_crop_size_spin.value()),
+                "views_fov_deg": float(self.views_fov_spin.value()),
+                "views_pitch_deg": float(self.views_pitch_spin.value()),
+                "views_camera_yaw_offset": float(self.views_camera_yaw_spin.value()),
+                "views_front_yaw_deg": float(self.views_front_yaw_spin.value()),
+                "views_rear_yaw_deg": float(self.views_rear_yaw_spin.value()),
+                "views_recursive": self.views_recursive_check.isChecked(),
+                "views_overwrite_existing": self.views_overwrite_check.isChecked(),
+                "extract_video_input": self.extract_video_edit.text().strip(),
+                "extract_gpx_path": self.extract_gpx_edit.text().strip(),
+                "extract_output_dir": self.extract_output_edit.text().strip(),
+                "extract_interval_meters": float(self.extract_interval_spin.value()),
+                "extract_gpx_time_offset_hours": float(self.extract_gpx_offset_spin.value()),
+                "extract_video_time_offset_hours": float(self.extract_video_offset_spin.value()),
+                "extract_camera_drift_seconds": float(self.extract_drift_spin.value()),
+                "extract_min_speed_kmh": float(self.extract_min_speed_spin.value()),
+                "extract_max_speed_kmh": float(self.extract_max_speed_spin.value()),
+                "extract_min_segment_distance_meters": float(self.extract_min_segment_spin.value()),
+                "extract_max_gpx_gap_seconds": float(self.extract_max_gap_spin.value()),
+                "extract_jpeg_quality": int(self.extract_jpeg_quality_spin.value()),
+                "extract_include_first_frame": self.extract_include_first_check.isChecked(),
+                "extract_output_subdir_mode": self.extract_subdir_combo.currentData(),
+                "extract_frame_selection_mode": self.extract_selection_combo.currentData(),
+                "extract_filename_datetime_regex": self.extract_filename_regex_edit.text().strip(),
+                "extract_filename_datetime_format": self.extract_filename_format_edit.text().strip(),
             }
         )
         self.pipeline.base_dir = Path(self.pipeline.config["base_dir"])
@@ -383,6 +471,108 @@ class PipelineMixin(Base):
             on_ok=lambda _result: self._refresh_map_after_eval(),
         )
 
+    def _on_anonymization_done(self, stats: Any) -> None:
+        """
+        Render the anonymization summary in the console after the worker finishes.
+
+        :param stats: Batch summary dictionary from ``pipeline.run_anonymization()``.
+            Non-dict payloads are ignored.
+
+        Example::
+            In: self._on_anonymization_done({"processed_images": 12, "device": "cpu"})
+            Out: "Panorama anonymization" section appended to the GUI console
+        """
+        if isinstance(stats, dict):
+            self._append_data_science_section(
+                "Panorama anonymization",
+                format_anonymization_summary(stats),
+            )
+
+    def on_run_anonymization(self) -> None:
+        """
+        Launch panorama anonymization in a background thread using the current UI settings.
+
+        Snapshots anonymizer controls through ``_run_async`` / ``_apply_config_from_ui``,
+        then calls ``pipeline.run_anonymization``. On success, ``_on_anonymization_done``
+        prints the batch summary.
+
+        Example::
+            In: explorer.on_run_anonymization()
+            Out: background anonymization job started
+        """
+        self._run_async(
+            self.pipeline.run_anonymization,
+            on_ok=self._on_anonymization_done,
+        )
+
+    def _on_video_panoramas_done(self, stats: Any) -> None:
+        """
+        Render the video-panorama extraction summary after the worker finishes.
+
+        :param stats: Batch summary dictionary from ``pipeline.run_video_panoramas()``.
+            Non-dict payloads are ignored.
+
+        Example::
+            In: self._on_video_panoramas_done({"frames_saved": 42, "videos_total": 3})
+            Out: "Video panoramas" section appended to the GUI console
+        """
+        if isinstance(stats, dict):
+            self._append_data_science_section(
+                "Video panoramas",
+                format_video_panoramas_summary(stats),
+            )
+
+    def on_run_video_panoramas(self) -> None:
+        """
+        Launch GPX-synchronized video frame extraction using the current UI settings.
+
+        Snapshots extraction controls through ``_run_async`` / ``_apply_config_from_ui``,
+        then calls ``pipeline.run_video_panoramas``. On success, ``_on_video_panoramas_done``
+        prints the batch summary.
+
+        Example::
+            In: explorer.on_run_video_panoramas()
+            Out: background extraction job started
+        """
+        self._run_async(
+            self.pipeline.run_video_panoramas,
+            on_ok=self._on_video_panoramas_done,
+        )
+
+    def _on_panorama_views_done(self, stats: Any) -> None:
+        """
+        Render the panorama-views summary in the console after the worker finishes.
+
+        :param stats: Batch summary dictionary from ``pipeline.run_panorama_views()``.
+            Non-dict payloads are ignored.
+
+        Example::
+            In: self._on_panorama_views_done({"processed_images": 12, "views_written": 48})
+            Out: "Panoramas → views" section appended to the GUI console
+        """
+        if isinstance(stats, dict):
+            self._append_data_science_section(
+                "Panoramas → views",
+                format_panorama_views_summary(stats),
+            )
+
+    def on_run_panorama_views(self) -> None:
+        """
+        Launch panorama view cropping in a background thread using the current UI settings.
+
+        Snapshots view-crop controls through ``_run_async`` / ``_apply_config_from_ui``,
+        then calls ``pipeline.run_panorama_views``. On success, ``_on_panorama_views_done``
+        prints the batch summary.
+
+        Example::
+            In: explorer.on_run_panorama_views()
+            Out: background view-crop job started
+        """
+        self._run_async(
+            self.pipeline.run_panorama_views,
+            on_ok=self._on_panorama_views_done,
+        )
+
     @staticmethod
     def on_run_export(_checked: bool = False) -> None:
         """
@@ -399,21 +589,23 @@ class PipelineMixin(Base):
 
     def on_run_euler_routes(self) -> None:
         """
-        Run on run euler routes.
+        Launch rural-postman route generation using the current drive-route UI settings.
 
-        :return: Result of this step or updated UI/application state.
+        Validates the selected place, region, or road-network source, snapshots the
+        output folder and OSMnx cache toggle, then runs ``generate_clean_routes`` in
+        a background thread. On success, ``_on_euler_routes_done`` draws the map
+        layer and prints the GPX summary.
 
         Example::
-            In: on_run_euler_routes()
-            Out: UI/application state updated as intended.
+            In: explorer.on_run_euler_routes()
+            Out: background rural-postman job started
         """
         route_source = self.route_source_combo.currentData()
         kwargs: dict[str, Any] = {
-            "grid_size": (int(self.route_grid_cols.value()), int(self.route_grid_rows.value())),
-            "output_dir": self.route_out_edit.text().strip() or "routes_chinese_postman_gpx",
-            "consolidate_tolerance_m": float(self.route_consolidate_tol.value()),
+            "output_dir": self.route_out_edit.text().strip() or "routes_rural_postman_gpx",
             "use_cache": self.route_cache_check.isChecked(),
         }
+        # Exactly one source is forwarded; unused keys stay None
         if route_source == "place":
             city = self.route_city_edit.text().strip()
             if not city:
@@ -444,13 +636,13 @@ class PipelineMixin(Base):
 
         def task() -> EulerRoutesResult:
             """
-            Run task.
+            Run rural-postman generation with the snapshotted source arguments.
 
-            :return: Result of this step or updated UI/application state.
+            :return: ``EulerRoutesResult`` with GPX paths and map polylines.
 
             Example::
                 In: task()
-                Out: UI/application state updated as intended.
+                Out: EulerRoutesResult(...)
             """
             return generate_clean_routes(**kwargs)
 
@@ -458,21 +650,22 @@ class PipelineMixin(Base):
 
     def _on_euler_routes_done(self, result: Any) -> None:
         """
-        Run  on euler routes done.
+        Draw exported rural-postman polylines and print the GPX summary.
 
-        :param result: See caller/context.
-        :return: Result of this step or updated UI/application state.
+        :param result: ``EulerRoutesResult`` from the background job. Other
+            payloads are ignored.
 
         Example::
-            In: _on_euler_routes_done(result)
-            Out: UI/application state updated as intended.
+            In: self._on_euler_routes_done(result)
+            Out: map layer updated and GPX summary appended to the GUI console
         """
         if not isinstance(result, EulerRoutesResult):
             return
         self._last_euler_result = result
+        # Canvas overlay expects mutable lists of (lon, lat) vertices
         polylines = [list(polyline) for polyline in result.polylines_wgs84]
         self.map_canvas.update_euler_layer(polylines)
         self._append_data_science_section(
-            "Chinese postman / GPX drive routes",
+            "Rural postman / GPX drive routes",
             format_euler_routes_summary(result),
         )

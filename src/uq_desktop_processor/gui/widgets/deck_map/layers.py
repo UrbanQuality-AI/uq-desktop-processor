@@ -107,10 +107,11 @@ def bounds_for_all_data(
             lons.append(float(lon))
             lats.append(float(la))
     if eval_results:
-        lon, la, _s = evaluation_scatter_data(eval_results)
-        for i in range(len(lon)):
-            lons.append(float(lon[i]))
-            lats.append(float(la[i]))
+        # Use distinct names — avoid shadowing loop vars `lon`/`la` (float) above
+        scatter_lons, scatter_lats, _scores = evaluation_scatter_data(eval_results)
+        for i in range(len(scatter_lons)):
+            lons.append(float(scatter_lons[i]))
+            lats.append(float(scatter_lats[i]))
     return lons, lats
 
 
@@ -205,7 +206,7 @@ def build_deck_layers(
             if lon_values.size == 0:
                 continue
             colors = red_yellow_green_rgba(scores)
-            rows = [
+            clip_rows: list[dict[str, Any]] = [
                 {
                     "lon": float(lon_values[row_index]),
                     "lat": float(lat_values[row_index]),
@@ -215,14 +216,14 @@ def build_deck_layers(
                 for row_index in range(len(lon_values))
             ]
             cap = int(budgets["points_max"])
-            if len(rows) > cap:
-                step = max(1, math.ceil(len(rows) / cap))
-                rows = rows[::step]
+            if len(clip_rows) > cap:
+                step = max(1, math.ceil(len(clip_rows) / cap))
+                clip_rows = clip_rows[::step]
             layers.append(
                 pdk.Layer(
                     "ScatterplotLayer",
                     id="clip-layer",
-                    data=rows,
+                    data=clip_rows,
                     get_position="[lon, lat]",
                     get_fill_color="color",
                     get_line_color=[0, 242, 255, 200],
@@ -265,7 +266,7 @@ def pick_tooltip(*, layer_checked: dict[str, bool], layer_has_data: dict[str, bo
         }
     if layer_checked.get("euler", False) and layer_has_data.get("euler", False):
         return {
-            "html": "<b>{name}</b><br/>Euler / GPX",
+            "html": "<b>{name}</b><br/>Drive route / GPX",
             "style": {"backgroundColor": "#111", "color": "#00f2ff"},
         }
     if layer_checked.get("points", False) and layer_has_data.get("points", False):

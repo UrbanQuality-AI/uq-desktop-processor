@@ -20,7 +20,7 @@ MAP_LAYER_IDS_TOP_FIRST: tuple[str, ...] = ("clip", "points", "euler", "roads")
 MAP_LAYER_LABELS: dict[str, str] = {
     "roads": "Road network",
     "points": "Sampling points",
-    "euler": "Euler routes (GPX)",
+    "euler": "Drive routes (GPX)",
     "clip": "Estimation results (avg)",
 }
 

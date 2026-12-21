@@ -45,6 +45,11 @@ py360convert  = "^0.1.0"
 pyside6 = "^6.11.0"
 gpxpy = "^1.6.2"
 pydeck = "^0.9.1"
+fast-alpr = "*"
+huggingface-hub = "*"
+ultralytics = "*"
+onnxruntime = "^1.29.0"
+ortools = ">=9.14.6206,<9.15"
 
 [tool.poetry.group.dev.dependencies]
 black = "^25.1.0"

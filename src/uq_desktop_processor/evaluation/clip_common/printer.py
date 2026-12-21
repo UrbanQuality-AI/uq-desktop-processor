@@ -90,15 +90,7 @@ def _build_headers(order: list[str]) -> list[str]:
         In: _build_headers(order)
         Out: function result returned for provided inputs
     """
-    return (
-        ["filename"]
-        + [
-            # Even index > value column, odd index > percentage column
-            f"{category_name} value" if index % 2 == 0 else f"{category_name} %"
-            for index, category_name in enumerate(order * 2)
-        ]
-        + ["overall %"]
-    )
+    return ["filename"] + [col for cat in order for col in (f"{cat} value", f"{cat} %")] + ["overall %"]
 
 
 def _log_warnings(warnings: list[str] | None) -> None:

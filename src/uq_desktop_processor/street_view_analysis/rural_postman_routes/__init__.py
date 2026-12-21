@@ -1,6 +1,5 @@
 """
-Road-network coverage routes (Chinese postman / Eulerian circuits) split on a grid;
-export to GPX in WGS84.
+Road-network coverage routes using the Rural Postman Problem; export to GPX in WGS84.
 """
 
 from .generate import generate_clean_routes

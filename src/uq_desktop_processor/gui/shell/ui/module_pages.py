@@ -4,7 +4,16 @@ Builds or wires stacked module pages into the shell navigation model.
 
 from typing import TYPE_CHECKING
 
-from uq_desktop_processor.gui.shell.ui.pages import clip_prefilter, drive_route, mapillary, sampling_points, vit_scoring
+from uq_desktop_processor.gui.shell.ui.pages import (
+    anonymization,
+    clip_prefilter,
+    drive_route,
+    mapillary,
+    panorama_views,
+    sampling_points,
+    video_panoramas,
+    vit_scoring,
+)
 from uq_desktop_processor.gui.shell.ui.placeholders import add_placeholder_tool_page
 
 if TYPE_CHECKING:
@@ -25,23 +34,14 @@ def setup_module_pages(explorer: "UrbanQualityAIExplorer") -> None:
     drive_route.add_drive_route_page(explorer)
     sampling_points.add_sampling_points_page(explorer)
     mapillary.add_mapillary_page(explorer)
-    add_placeholder_tool_page(
-        explorer.stacked_tools,
-        explorer.run_buttons,
-        title="Panoramas → views",
-        description="This module is a placeholder and will be implemented later.",
-    )
+    anonymization.add_anonymization_page(explorer)
+    video_panoramas.add_video_panoramas_page(explorer)
+    panorama_views.add_panorama_views_page(explorer)
     clip_prefilter.add_clip_prefilter_page(explorer)
     vit_scoring.add_vit_scoring_page(explorer)
     add_placeholder_tool_page(
         explorer.stacked_tools,
         explorer.run_buttons,
         title="Export results",
-        description="This module is a placeholder and will be implemented later.",
-    )
-    add_placeholder_tool_page(
-        explorer.stacked_tools,
-        explorer.run_buttons,
-        title="Validation",
         description="This module is a placeholder and will be implemented later.",
     )
