@@ -1,5 +1,5 @@
 """
-Orchestrates end-to-end processing: points, images, prefilter, CLIP eval, vector export.
+Orchestrates processing steps: points, images, anonymization, video extraction, panorama views, prefilter, CLIP/ViT eval, vector export.
 """
 
 import logging
@@ -7,12 +7,17 @@ import os
 from pathlib import Path
 from typing import Any
 
+import torch
+
 from uq_desktop_processor.evaluation import (
     evaluate_images_with_clip,
     prefilter_folder,
 )
 from uq_desktop_processor.evaluation.evaluation_utils import EvaluationResult
 from uq_desktop_processor.evaluation.finetuned_evaluator.run import evaluate_images_with_finetuned
+from uq_desktop_processor.image_processing.anonymization import AnonymizerConfig, anonymize_image_folder
+from uq_desktop_processor.image_processing.gpx_frame_extractor import BatchResult, ExtractionConfig, extract_frames
+from uq_desktop_processor.image_processing.panorama_views import ViewCropConfig, crop_panorama_folder
 from uq_desktop_processor.layer_creation import export_point_layer
 from uq_desktop_processor.pipeline.defaults import DEFAULT_CONFIG
 from uq_desktop_processor.pipeline.points_io import load_sampling_points_latlon
@@ -175,7 +180,7 @@ class UrbanQualityAIPipeline:
         if not points_path:
             raise ValueError("Set a point layer path (Mapillary tab or planner output path).")
         try:
-            # Reload points from disk to keep GUI/CLI behavior consistent.
+            # Reload points from disk so a fresh Mapillary run uses the latest layer.
             self.points = load_sampling_points_latlon(points_path)
         except FileNotFoundError as error:
             self.log.error("%s", error)
@@ -367,3 +372,177 @@ class UrbanQualityAIPipeline:
 
         self.log.info("ViT scoring finished successfully.")
         return evaluation_results
+
+    def run_anonymization(self) -> dict[str, Any]:
+        """
+        Run the panorama anonymization module with the current GUI config.
+
+        Reads ``anonymizer_*`` keys, resolves ``anonymizer_device="auto"`` to CUDA or CPU,
+        and delegates to ``anonymize_image_folder``.
+
+        :return: Batch anonymization summary dictionary.
+        :raises ValueError: If the input or output folder is missing from config.
+
+        Example::
+            In: pipeline.run_anonymization()
+            Out: {"input_dir": "...", "output_dir": "...", "processed_images": 42, ...}
+        """
+        self.log.info("=== IMAGE ANONYMIZATION ===")
+
+        input_dir = (self.config.get("anonymizer_input_dir") or "").strip()
+        output_dir = (self.config.get("anonymizer_output_dir") or "").strip()
+        if not input_dir:
+            raise ValueError("Set 'anonymizer_input_dir' (folder with source images).")
+        if not output_dir:
+            raise ValueError("Set 'anonymizer_output_dir' (folder for anonymized images).")
+
+        # Resolve "auto" to the best available device.
+        configured_device = str(self.config.get("anonymizer_device") or "auto")
+        if configured_device == "auto":
+            device = "cuda" if torch.cuda.is_available() else "cpu"
+        else:
+            device = configured_device
+
+        # Map GUI/pipeline config keys onto AnonymizerConfig.
+        summary = anonymize_image_folder(
+            AnonymizerConfig(
+                input_dir=input_dir,
+                output_dir=output_dir,
+                overwrite_existing=bool(self.config.get("anonymizer_overwrite_existing", False)),
+                blur_faces=bool(self.config.get("anonymizer_blur_faces", True)),
+                blur_plates=bool(self.config.get("anonymizer_blur_plates", True)),
+                batch_size=int(self.config.get("anonymizer_batch_size", 16)),
+                num_save_threads=int(self.config.get("anonymizer_num_save_threads", 4)),
+                show_vehicle_boxes=bool(self.config.get("anonymizer_show_vehicle_boxes", False)),
+                show_plate_boxes=bool(self.config.get("anonymizer_show_plate_boxes", False)),
+                show_face_boxes=bool(self.config.get("anonymizer_show_face_boxes", False)),
+                confidence_plate=float(self.config.get("anonymizer_confidence_plate", 0.35)),
+                confidence_face=float(self.config.get("anonymizer_confidence_face", 0.35)),
+                confidence_vehicle=float(self.config.get("anonymizer_confidence_vehicle", 0.35)),
+                blur_intensity=int(self.config.get("anonymizer_blur_intensity", 99)),
+                max_box_size=int(self.config.get("anonymizer_max_box_size", 400)),
+                min_face_size=int(self.config.get("anonymizer_min_face_size", 12)),
+                device=device,
+            )
+        )
+        self.log.info("Anonymization complete. Processed: %d", summary.processed_images)
+        return summary.to_dict()
+
+    def run_panorama_views(self) -> dict[str, Any]:
+        """
+        Crop diagonal perspective views from panoramas using the current GUI config.
+
+        Reads ``views_*`` keys and delegates to ``crop_panorama_folder``.
+
+        :return: Batch view-crop summary dictionary.
+        :raises ValueError: If the input or output folder is missing from config.
+
+        Example::
+            In: pipeline.run_panorama_views()
+            Out: {"input_dir": "...", "processed_images": 12, "views_written": 48, ...}
+        """
+        self.log.info("=== PANORAMA VIEWS ===")
+
+        input_dir = (self.config.get("views_input_dir") or "").strip()
+        output_dir = (self.config.get("views_output_dir") or "").strip()
+        if not input_dir:
+            raise ValueError("Set 'views_input_dir' (folder with source panoramas).")
+        if not output_dir:
+            raise ValueError("Set 'views_output_dir' (folder for cropped views).")
+
+        summary = crop_panorama_folder(
+            ViewCropConfig(
+                input_dir=input_dir,
+                output_dir=output_dir,
+                crop_size=int(self.config.get("views_crop_size", 294)),
+                fov_deg=float(self.config.get("views_fov_deg", 90.0)),
+                pitch_deg=float(self.config.get("views_pitch_deg", 6.0)),
+                camera_yaw_offset=float(self.config.get("views_camera_yaw_offset", 272.0)),
+                front_yaw_deg=float(self.config.get("views_front_yaw_deg", 45.0)),
+                rear_yaw_deg=float(self.config.get("views_rear_yaw_deg", 135.0)),
+                overwrite_existing=bool(self.config.get("views_overwrite_existing", False)),
+                recursive=bool(self.config.get("views_recursive", True)),
+            )
+        )
+        self.log.info(
+            "Panorama views complete. Processed: %d, views written: %d",
+            summary.processed_images,
+            summary.views_written,
+        )
+        return summary.to_dict()
+
+    def run_video_panoramas(self) -> dict[str, Any]:
+        """
+        Extract GPX-synchronized panorama frames from video using the current GUI config.
+
+        Reads ``extract_*`` keys and delegates to ``extract_frames``.
+
+        :return: Batch extraction summary dictionary.
+        :raises ValueError: If the video input, GPX path, or output folder is missing.
+
+        Example::
+            In: pipeline.run_video_panoramas()
+            Out: {"frames_saved": 42, "videos_total": 3, ...}
+        """
+        self.log.info("=== VIDEO PANORAMAS ===")
+
+        video_input = (self.config.get("extract_video_input") or "").strip()
+        gpx_path = (self.config.get("extract_gpx_path") or "").strip()
+        output_dir = (self.config.get("extract_output_dir") or "").strip()
+        if not video_input:
+            raise ValueError("Set 'extract_video_input' (video file or folder).")
+        if not gpx_path:
+            raise ValueError("Set 'extract_gpx_path' (GPX track).")
+        if not output_dir:
+            raise ValueError("Set 'extract_output_dir' (folder for extracted frames).")
+
+        max_speed = self.config.get("extract_max_speed_kmh", 300.0)
+        config = ExtractionConfig(
+            video_input=video_input,
+            gpx_path=gpx_path,
+            output_dir=output_dir,
+            interval_meters=float(self.config.get("extract_interval_meters", 10.0)),
+            min_speed_kilometers_per_hour=float(self.config.get("extract_min_speed_kmh", 3.6)),
+            max_speed_kilometers_per_hour=None if max_speed in (None, "") else float(max_speed),
+            min_segment_distance_meters=float(self.config.get("extract_min_segment_distance_meters", 0.8)),
+            max_gpx_gap_seconds=float(self.config.get("extract_max_gpx_gap_seconds", 15.0)),
+            gpx_time_offset_hours=float(self.config.get("extract_gpx_time_offset_hours", 2.0)),
+            video_time_offset_hours=float(self.config.get("extract_video_time_offset_hours", 0.0)),
+            camera_drift_seconds=float(self.config.get("extract_camera_drift_seconds", 0.0)),
+            filename_datetime_regex=str(self.config.get("extract_filename_datetime_regex") or r"(\d{8}_\d{6})"),
+            filename_datetime_format=str(self.config.get("extract_filename_datetime_format") or "%Y%m%d_%H%M%S"),
+            jpeg_quality=int(self.config.get("extract_jpeg_quality", 95)),
+            include_first_frame=bool(self.config.get("extract_include_first_frame", True)),
+            output_subdir_mode=str(self.config.get("extract_output_subdir_mode") or "stem"),
+            frame_selection_mode=str(self.config.get("extract_frame_selection_mode") or "timestamp"),
+        )
+        result = extract_frames(config, log_callback=self.log.info)
+        summary = _video_panorama_summary(config, result)
+        self.log.info("Video panorama extraction complete. Frames saved: %d", summary["frames_saved"])
+        return summary
+
+
+def _video_panorama_summary(config: ExtractionConfig, result: BatchResult) -> dict[str, Any]:
+    """
+    Convert a batch extraction result into a GUI-friendly summary dictionary.
+
+    :param config: Extraction configuration used for the run.
+    :param result: Batch result returned by ``extract_frames``.
+    :return: Flat summary dictionary.
+
+    Example::
+        In: _video_panorama_summary(config, result)
+        Out: {"frames_saved": 42, "videos_total": 3, "cancelled": False, ...}
+    """
+    skipped = sum(1 for video in result.videos if video.skipped)
+    return {
+        "video_input": str(config.video_input),
+        "gpx_path": str(config.gpx_path),
+        "output_dir": str(config.output_dir),
+        "videos_total": len(result.videos),
+        "videos_skipped": skipped,
+        "frames_saved": result.total_saved_frames,
+        "cancelled": result.cancelled,
+        "interval_meters": config.interval_meters,
+        "gpx_time_offset_hours": config.gpx_time_offset_hours,
+    }

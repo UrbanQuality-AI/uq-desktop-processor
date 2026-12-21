@@ -105,6 +105,50 @@ class UrbanQualityAIExplorer(
     vit_image_size_spin: QSpinBox
     vit_batch_size_spin: QSpinBox
     vit_device_combo: QComboBox
+    anonymizer_input_dir_edit: QLineEdit
+    anonymizer_output_dir_edit: QLineEdit
+    anonymizer_overwrite_check: QCheckBox
+    anonymizer_blur_faces_check: QCheckBox
+    anonymizer_blur_plates_check: QCheckBox
+    anonymizer_show_face_boxes_check: QCheckBox
+    anonymizer_show_plate_boxes_check: QCheckBox
+    anonymizer_show_vehicle_boxes_check: QCheckBox
+    anonymizer_confidence_face_spin: QDoubleSpinBox
+    anonymizer_confidence_plate_spin: QDoubleSpinBox
+    anonymizer_confidence_vehicle_spin: QDoubleSpinBox
+    anonymizer_min_face_size_spin: QSpinBox
+    anonymizer_max_box_size_spin: QSpinBox
+    anonymizer_blur_intensity_spin: QSpinBox
+    anonymizer_device_combo: QComboBox
+    anonymizer_num_save_threads_spin: QSpinBox
+    anonymizer_batch_size_spin: QSpinBox
+    views_input_dir_edit: QLineEdit
+    views_output_dir_edit: QLineEdit
+    views_crop_size_spin: QSpinBox
+    views_fov_spin: QDoubleSpinBox
+    views_pitch_spin: QDoubleSpinBox
+    views_camera_yaw_spin: QDoubleSpinBox
+    views_front_yaw_spin: QDoubleSpinBox
+    views_rear_yaw_spin: QDoubleSpinBox
+    views_recursive_check: QCheckBox
+    views_overwrite_check: QCheckBox
+    extract_video_edit: QLineEdit
+    extract_gpx_edit: QLineEdit
+    extract_output_edit: QLineEdit
+    extract_interval_spin: QDoubleSpinBox
+    extract_gpx_offset_spin: QDoubleSpinBox
+    extract_video_offset_spin: QDoubleSpinBox
+    extract_drift_spin: QDoubleSpinBox
+    extract_min_speed_spin: QDoubleSpinBox
+    extract_max_speed_spin: QDoubleSpinBox
+    extract_min_segment_spin: QDoubleSpinBox
+    extract_max_gap_spin: QDoubleSpinBox
+    extract_jpeg_quality_spin: QSpinBox
+    extract_include_first_check: QCheckBox
+    extract_subdir_combo: QComboBox
+    extract_selection_combo: QComboBox
+    extract_filename_regex_edit: QLineEdit
+    extract_filename_format_edit: QLineEdit
     run_buttons: list[QPushButton]
 
     def __init__(self) -> None:
