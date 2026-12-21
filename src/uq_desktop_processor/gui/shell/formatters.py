@@ -13,17 +13,18 @@ from uq_desktop_processor.street_view_analysis import EulerRoutesResult
 
 def format_euler_routes_summary(result: EulerRoutesResult) -> list[str]:
     """
-    Run format euler routes summary.
+    Build console lines summarizing a rural-postman GPX route run.
 
-    :param result: See caller/context.
-    :return: Result of this step or updated UI/application state.
+    :param result: ``EulerRoutesResult`` returned by ``generate_clean_routes``.
+    :return: Human-readable status lines for the GUI data-science pane.
 
     Example::
         In: format_euler_routes_summary(result)
-        Out: UI/application state updated as intended.
+        Out: ["Output directory: ...", "GPX files written: 1", ...]
     """
     file_count = len(result.gpx_paths)
     polylines = result.polylines_wgs84
+    # Geodesic lengths match the map layer, independent of solver meters
     segment_lengths_m = [polyline_geodesic_length_m(polyline) for polyline in polylines]
     total_length_m = sum(segment_lengths_m)
     lines: list[str] = [
@@ -34,6 +35,10 @@ def format_euler_routes_summary(result: EulerRoutesResult) -> list[str]:
     for segment_index, segment_length_m in enumerate(segment_lengths_m, start=1):
         lines.append(f"  Segment {segment_index}: {segment_length_m / 1000.0:.3f} km")
     lines.append(f"Total length (all segments): {total_length_m / 1000.0:.3f} km")
+    if result.total_distance_m > 0:
+        lines.append(f"Solver total distance: {result.total_distance_m / 1000.0:.3f} km")
+        lines.append(f"Required segments: {result.required_distance_m / 1000.0:.3f} km")
+        lines.append(f"Transit: {result.transit_distance_m / 1000.0:.3f} km")
     return lines
 
 

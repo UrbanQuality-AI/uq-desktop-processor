@@ -27,7 +27,7 @@ def load_roads_route_aligned(
     use_cache: bool = True,
 ) -> gpd.GeoDataFrame:
     """
-    Road edges in EPSG:3857 from the same graph pipeline as Euler routes (drive, no trunk/motorway).
+    Road edges in EPSG:3857 from the shared drive-network pipeline (no trunk/motorway).
 
     :param place_name: OSM place query, if used alone.
     :param region_geojson_path: Region polygon file, if used alone.

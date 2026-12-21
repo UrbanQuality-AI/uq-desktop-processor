@@ -1,17 +1,15 @@
 """
-Stacked tool page: Chinese postman routes and GPX export for drive coverage.
+Stacked tool page: rural postman routes and GPX export for drive coverage.
 """
 
 from typing import TYPE_CHECKING
 
 from PySide6.QtWidgets import (
     QCheckBox,
-    QDoubleSpinBox,
     QFormLayout,
     QHBoxLayout,
     QLineEdit,
     QPushButton,
-    QSpinBox,
     QVBoxLayout,
     QWidget,
 )
@@ -26,74 +24,64 @@ if TYPE_CHECKING:
 
 def add_drive_route_page(explorer: "UrbanQualityAIExplorer") -> None:
     """
-    Run add drive route page.
+    Build the drive-route tool page and attach its widgets to ``explorer``.
 
-    :param explorer: See caller/context.
-    :return: Result of this step or updated UI/application state.
+    The page collects a place, region, or road-network source, an output folder,
+    and an OSMnx cache toggle. The run button calls ``explorer.on_run_euler_routes``.
+
+    :param explorer: Main window that owns the stacked tool pages and run handlers.
 
     Example::
         In: add_drive_route_page(explorer)
-        Out: UI/application state updated as intended.
+        Out: drive-route page added to explorer.stacked_tools
     """
-    p0 = QWidget()
-    l0 = QVBoxLayout(p0)
-    pan0 = NeonPanel(
-        "Drive route (Chinese postman/GPX)",
-        "Generate a drivable GPX route over the road network.",
+    page = QWidget()
+    page_layout = QVBoxLayout(page)
+    panel = NeonPanel(
+        "Drive route (rural postman/GPX)",
+        "Generate a drivable GPX route that covers required streets and may use other roads as transit.",
     )
-    f0 = QFormLayout()
+    form = QFormLayout()
 
-    euler = build_osm_triple_source_block(
+    # Place / region / local GeoJSON share the same OSM source widget as sampling
+    source_block = build_osm_triple_source_block(
         explorer.pick_file,
         EULER_SOURCE_FIELD_LABELS,
         explorer.on_route_source_changed,
         "Katowice, Poland",
         roads_item_label="Road network (GeoJSON)",
     )
-    explorer.route_source_combo = euler.combo
-    explorer._route_input_stack = euler.stack
-    explorer.route_city_edit = euler.place_edit
-    explorer.route_region_path_edit = euler.region_edit
-    explorer.route_roads_path_edit = euler.roads_edit
-    explorer._route_input_field_label = euler.field_label
-    f0.addRow("Data source", explorer.route_source_combo)
-    f0.addRow(explorer._route_input_field_label, explorer._route_input_stack)
+    explorer.route_source_combo = source_block.combo
+    explorer._route_input_stack = source_block.stack
+    explorer.route_city_edit = source_block.place_edit
+    explorer.route_region_path_edit = source_block.region_edit
+    explorer.route_roads_path_edit = source_block.roads_edit
+    explorer._route_input_field_label = source_block.field_label
+    form.addRow("Data source", explorer.route_source_combo)
+    form.addRow(explorer._route_input_field_label, explorer._route_input_stack)
 
-    explorer.route_grid_cols = QSpinBox()
-    explorer.route_grid_cols.setRange(1, 30)
-    explorer.route_grid_cols.setValue(3)
-    f0.addRow("Grid columns", explorer.route_grid_cols)
-    explorer.route_grid_rows = QSpinBox()
-    explorer.route_grid_rows.setRange(1, 30)
-    explorer.route_grid_rows.setValue(3)
-    f0.addRow("Grid rows", explorer.route_grid_rows)
-
-    out_row = QHBoxLayout()
-    explorer.route_out_edit = QLineEdit("routes_chinese_postman_gpx")
+    # GPX files are written as route_1.gpx, route_2.gpx, ... per connected component
+    output_row = QHBoxLayout()
+    explorer.route_out_edit = QLineEdit("routes_rural_postman_gpx")
     explorer.route_out_edit.setPlaceholderText("Output folder for .gpx files")
-    btn_out = QPushButton("…")
-    btn_out.setFixedWidth(36)
-    btn_out.clicked.connect(lambda: explorer.pick_folder(explorer.route_out_edit))
-    out_row.addWidget(explorer.route_out_edit)
-    out_row.addWidget(btn_out)
-    f0.addRow("Output folder", out_row)
+    browse_button = QPushButton("…")
+    browse_button.setFixedWidth(36)
+    browse_button.clicked.connect(lambda: explorer.pick_folder(explorer.route_out_edit))
+    output_row.addWidget(explorer.route_out_edit)
+    output_row.addWidget(browse_button)
+    form.addRow("Output folder", output_row)
 
-    explorer.route_consolidate_tol = QDoubleSpinBox()
-    explorer.route_consolidate_tol.setRange(5.0, 80.0)
-    explorer.route_consolidate_tol.setValue(15.0)
-    explorer.route_consolidate_tol.setSuffix(" m")
-    f0.addRow("Consolidate tolerance", explorer.route_consolidate_tol)
     explorer.route_cache_check = QCheckBox("Use OSMnx cache")
     explorer.route_cache_check.setChecked(True)
-    f0.addRow("", explorer.route_cache_check)
+    form.addRow("", explorer.route_cache_check)
 
-    pan0.main_layout.addLayout(f0)
-    pan0.main_layout.addStretch()
-    btn0 = QPushButton("GENERATE ROUTE ▶")
-    btn0.setObjectName("RunBtn")
-    btn0.clicked.connect(explorer.on_run_euler_routes)
-    pan0.main_layout.addWidget(btn0)
-    l0.addWidget(pan0)
-    explorer.stacked_tools.addWidget(p0)
-    explorer.run_buttons.append(btn0)
+    panel.main_layout.addLayout(form)
+    panel.main_layout.addStretch()
+    run_button = QPushButton("GENERATE ROUTE ▶")
+    run_button.setObjectName("RunBtn")
+    run_button.clicked.connect(explorer.on_run_euler_routes)
+    panel.main_layout.addWidget(run_button)
+    page_layout.addWidget(panel)
+    explorer.stacked_tools.addWidget(page)
+    explorer.run_buttons.append(run_button)
     explorer.on_route_source_changed()

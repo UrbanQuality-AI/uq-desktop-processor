@@ -77,7 +77,7 @@ class DeckMapWidget(QWidget):
         idle_layout.addStretch(1)
         idle_msg = QLabel(
             "The map becomes active after generating the first preview layer\n"
-            "(roads, sampling points, Euler/GPX routes, or CLIP results)."
+            "(roads, sampling points, drive/GPX routes, or CLIP results)."
         )
         idle_msg.setWordWrap(True)
         idle_msg.setAlignment(Qt.AlignmentFlag.AlignCenter)
