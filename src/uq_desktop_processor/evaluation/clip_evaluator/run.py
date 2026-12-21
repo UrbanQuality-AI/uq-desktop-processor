@@ -8,7 +8,13 @@ from collections.abc import Mapping
 from typing import Any
 
 from uq_desktop_processor.evaluation.clip_common import ValidationError, load_model, prepare_directions, validate_config
-from uq_desktop_processor.evaluation.evaluation_utils import make_evaluation_result
+from uq_desktop_processor.evaluation.evaluation_utils import (
+    EvaluationResult,
+    ImageResult,
+    make_category_score,
+    make_evaluation_result,
+    make_image_result,
+)
 
 from . import defaults
 from .scoring import score_image
@@ -35,7 +41,7 @@ def _get_image_files(folder: str) -> list[str]:
 
 def _format_single_result(
     filename: str, image_path: str, raw_result: dict[str, Any], order: tuple[str, ...]
-) -> dict[str, Any]:
+) -> ImageResult:
     """
     Format raw scoring output for a single image into a clean result structure.
 
@@ -48,18 +54,18 @@ def _format_single_result(
         In: _format_single_result(filename, raw_result, order)
         Out: function result returned for provided inputs
     """
-    return {
-        "filename": filename,
-        "image_path": image_path,
-        "categories": {
-            category_name: {
-                "delta": float(f"{raw_result[category_name]['delta']:.6f}"),
-                "probability_pct": float(f"{raw_result[category_name]['probability']:.1f}"),
-            }
+    return make_image_result(
+        filename=filename,
+        image_path=image_path,
+        overall_pct=float(f"{raw_result['overall']:.1f}"),
+        categories={
+            category_name: make_category_score(
+                probability_pct=float(f"{raw_result[category_name]['probability']:.1f}"),
+                delta=float(f"{raw_result[category_name]['delta']:.6f}"),
+            )
             for category_name in order
         },
-        "overall_pct": float(f"{raw_result['overall']:.1f}"),
-    }
+    )
 
 
 def _create_error_response(
@@ -100,7 +106,7 @@ def evaluate_images_with_clip(
     prompts: Mapping[str, dict] = defaults.DEFAULT_PROMPTS,
     *,
     raise_on_validation_error: bool = True,
-) -> dict[str, Any]:
+) -> EvaluationResult:
     """
     Evaluate all images in a folder using CLIP-based scoring.
     Performs validation, loads the model, prepares direction vectors,
@@ -174,7 +180,7 @@ def evaluate_images_with_clip(
         "weights": weights,
     }
 
-    formatted_image_results = []
+    formatted_image_results: list[ImageResult] = []
     overall_scores = []
 
     # Evaluate each image

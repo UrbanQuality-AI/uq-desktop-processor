@@ -11,7 +11,13 @@ import torch
 from PIL import Image
 from tqdm.auto import tqdm
 
-from uq_desktop_processor.evaluation.evaluation_utils import make_evaluation_result
+from uq_desktop_processor.evaluation.evaluation_utils import (
+    EvaluationResult,
+    ImageResult,
+    make_category_score,
+    make_evaluation_result,
+    make_image_result,
+)
 
 from . import defaults
 from .utils import (
@@ -125,10 +131,18 @@ def _predict_batch(model: torch.nn.Module, batch_tensors: list[torch.Tensor], de
         )
 
     batch_tensor = torch.stack(batch_tensors, dim=0).to(device)
-    use_mixed_precision = torch.cuda.is_available()
+    use_mixed_precision = device.type == "cuda"
 
     with torch.amp.autocast("cuda", enabled=use_mixed_precision):
-        return model(batch_tensor).detach().cpu().numpy().astype(np.float32)
+        return model(batch_tensor).float().cpu().numpy().astype(np.float32)
+
+
+def _display_name(image_path: Path, images_dir: Path) -> str:
+    """Prefer path relative to the images root so nested crops stay unique."""
+    try:
+        return image_path.relative_to(images_dir).as_posix()
+    except ValueError:
+        return image_path.name
 
 
 def _format_single_result(
@@ -136,17 +150,19 @@ def _format_single_result(
     raw_probs: np.ndarray,
     calibrators: dict,
     category_order: Sequence[str],
-) -> dict:
+    images_dir: Path,
+) -> ImageResult:
     """
     Format one model output entry into a standardized result dictionary.
 
     :param image_path: Path to the evaluated image.
     :param raw_probs: Raw model output (one vector per image).
     :param calibrators: Calibration metadata.
+    :param images_dir: Root images directory (for relative display names).
     :return: Dictionary formatted for downstream tooling (similar to CLIP pipeline outputs).
 
     Example::
-        In: _format_single_result(image_path, raw_probs, calibrators, category_order)
+        In: _format_single_result(image_path, raw_probs, calibrators, category_order, images_dir)
         Out: function result returned for provided inputs
     """
     calibrated_probs = _apply_calibration(raw_probs, calibrators, category_order)
@@ -155,17 +171,18 @@ def _format_single_result(
     overall_score = float(np.mean([calibrated_probs[cat] for cat in category_order]))
 
     # CLIP pipeline expects "delta" values, but fine-tuned models do not provide them
-    category_block = {
-        category_name: {"probability_pct": float(calibrated_probs[category_name]), "delta": None}
-        for category_name in category_order
-    }
-
-    return {
-        "filename": image_path.name,
-        "image_path": str(image_path),
-        "overall_pct": overall_score,
-        "categories": category_block,
-    }
+    return make_image_result(
+        filename=_display_name(image_path, images_dir),
+        image_path=str(image_path),
+        overall_pct=overall_score,
+        categories={
+            category_name: make_category_score(
+                probability_pct=float(calibrated_probs[category_name]),
+                delta=None,
+            )
+            for category_name in category_order
+        },
+    )
 
 
 def _process_batch(
@@ -175,7 +192,8 @@ def _process_batch(
     calibrators: dict,
     device: torch.device,
     category_order: Sequence[str],
-) -> list[dict]:
+    images_dir: Path,
+) -> list[ImageResult]:
     """
     Evaluate one batch and convert its outputs into result dictionaries.
 
@@ -184,24 +202,25 @@ def _process_batch(
     :param batch_paths: Corresponding list of image paths.
     :param calibrators: Calibration metadata.
     :param device: Torch device.
+    :param images_dir: Root images directory (for relative display names).
     :return: List of results for each image in the batch.
 
     Example::
-        In: _process_batch(model, batch_tensors, batch_paths, calibrators, device, category_order)
+        In: _process_batch(model, batch_tensors, batch_paths, calibrators, device, category_order, images_dir)
         Out: function result returned for provided inputs
     """
     raw_output = _predict_batch(model, batch_tensors, device)
-    results = []
+    results: list[ImageResult] = []
 
     for index in range(raw_output.shape[0]):
         # Keep path and prediction aligned by shared batch index.
-        result = _format_single_result(batch_paths[index], raw_output[index], calibrators, category_order)
+        result = _format_single_result(batch_paths[index], raw_output[index], calibrators, category_order, images_dir)
         results.append(result)
 
     return results
 
 
-def _calculate_final_stats(results_images: list[dict]) -> float | None:
+def _calculate_final_stats(results_images: list[ImageResult]) -> float | None:
     """
     Compute the mean overall score across all evaluated images.
 
@@ -223,12 +242,12 @@ def evaluate_images_with_finetuned(
     images_dir: str | Path,
     model_path: str | Path,
     calibrators_dir: str | Path | None = None,
-    model_name: str = "vit_base_patch14_dinov2.lvd142m",
-    image_size: int = 224,
+    model_name: str = defaults.DEFAULT_MODEL_NAME,
+    image_size: int = defaults.DEFAULT_IMAGE_SIZE,
     batch_size: int = 32,
     torch_device: str = "auto",
     category_order: Sequence[str] = defaults.DEFAULT_CATEGORY_ORDER,
-) -> dict:
+) -> EvaluationResult:
     """
     Evaluate a set of images using a fine-tuned ViT-like model (loaded from checkpoint).
 
@@ -255,7 +274,13 @@ def evaluate_images_with_finetuned(
         calibrators_dir=calibrators_dir,
     )
 
-    num_outputs = len(category_order)
+    # Always use the fixed training head layout; category_order only filters/orders JSON.
+    num_outputs = len(defaults.MODEL_CATEGORY_ORDER)
+    for category_name in category_order:
+        if category_name not in defaults.MODEL_CATEGORY_ORDER:
+            raise ValueError(
+                f"Unknown category '{category_name}'. " f"Valid categories: {list(defaults.MODEL_CATEGORY_ORDER)}"
+            )
 
     # Load model and preprocessing
     torch_device_name = (torch_device or "auto").lower().strip()
@@ -272,8 +297,8 @@ def evaluate_images_with_finetuned(
     log.info("Loading model weights from: %s (Model: %s)", model_path, model_name)
     log.info("Using device: %s", device)
 
-    model = _load_checkpoint_and_model(model_path, model_name, image_size, device, num_outputs)
-    transform_function = _build_transform(model_name, image_size)
+    model = _load_checkpoint_and_model(model_path, model_name, device, num_outputs)
+    transform_function = _build_transform(model, image_size)
     calibrators = _get_calibrators(calibrators_dir_path, category_order)
 
     # Gather image paths
@@ -283,48 +308,90 @@ def evaluate_images_with_finetuned(
         log.error(error_message)
         raise FileNotFoundError(error_message)
 
-    log.info("Found %s images to evaluate.", len(image_paths))
+    total_images = len(image_paths)
+    log.info(
+        "Starting scoring: %s images, batch_size=%s, device=%s, image_size=%s",
+        total_images,
+        batch_size,
+        device,
+        image_size,
+    )
 
-    results_images: list[dict] = []
+    results_images: list[ImageResult] = []
     skipped: list[str] = []
     warnings: list[str] = []
 
     batch_tensors: list[torch.Tensor] = []
     batch_paths: list[Path] = []
+    opened_count = 0
 
-    iterator = tqdm(image_paths, desc="Scoring images", dynamic_ncols=True)
+    # tqdm is useful in a real TTY; GUI/log panes rely on INFO progress below.
+    iterator = tqdm(
+        image_paths,
+        desc="Scoring images",
+        dynamic_ncols=True,
+        unit="img",
+        mininterval=1.0,
+    )
+
+    def _log_progress(*, force: bool = False) -> None:
+        done = len(results_images)
+        if not force and done > 0 and done % max(batch_size, 1) != 0:
+            return
+        remaining = max(total_images - opened_count, 0)
+        pct = (100.0 * done / total_images) if total_images else 100.0
+        log.info(
+            "Scoring progress: %s/%s done (%.0f%%), opened=%s, remaining≈%s, skipped=%s",
+            done,
+            total_images,
+            pct,
+            opened_count,
+            remaining,
+            len(skipped),
+        )
 
     # Process images batch-by-batch
     for image_path in iterator:
+        display_name = _display_name(image_path, images_dir)
         try:
             image = Image.open(image_path).convert("RGB")
         except Exception as open_error:
-            warning_message = f"Failed to open image '{image_path.name}': {open_error}"
+            warning_message = f"Failed to open image '{display_name}': {open_error}"
             log.warning(warning_message)
-            skipped.append(f"{image_path.name}: {open_error}")
+            skipped.append(f"{display_name}: {open_error}")
+            opened_count += 1
             continue
 
+        opened_count += 1
         batch_tensors.append(transform_function(image))
         batch_paths.append(image_path)
 
         # Full batch > process it
         if len(batch_tensors) >= batch_size:
-            batch_results = _process_batch(model, batch_tensors, batch_paths, calibrators, device, category_order)
+            batch_results = _process_batch(
+                model, batch_tensors, batch_paths, calibrators, device, category_order, images_dir
+            )
             results_images.extend(batch_results)
             batch_tensors, batch_paths = [], []
+            _log_progress()
 
     # Process leftovers
     if batch_tensors:
-        batch_results = _process_batch(model, batch_tensors, batch_paths, calibrators, device, category_order)
+        batch_results = _process_batch(
+            model, batch_tensors, batch_paths, calibrators, device, category_order, images_dir
+        )
         results_images.extend(batch_results)
+
+    _log_progress(force=True)
 
     # Compute overall stats
     average_overall_score = _calculate_final_stats(results_images)
 
     log.info(
-        "Evaluation complete. Average score: %s (Processed: %s, Skipped: %s)",
-        average_overall_score,
+        "Evaluation complete. Average score: %.2f%% (Processed: %s/%s, Skipped: %s)",
+        average_overall_score if average_overall_score is not None else float("nan"),
         len(results_images),
+        total_images,
         len(skipped),
     )
 

@@ -83,12 +83,12 @@ def add_vit_scoring_page(explorer: "UrbanQualityAIExplorer") -> None:
     explorer.vit_output_layer_name_edit = QLineEdit("vit_finetuned_scores")
     f5.addRow("Layer name", explorer.vit_output_layer_name_edit)
 
-    explorer.vit_model_name_edit = QLineEdit("vit_base_patch14_dinov2.lvd142m")
+    explorer.vit_model_name_edit = QLineEdit("vit_base_patch14_reg4_dinov2.lvd142m")
     f5.addRow("Model name", explorer.vit_model_name_edit)
 
     explorer.vit_image_size_spin = QSpinBox()
     explorer.vit_image_size_spin.setRange(128, 1024)
-    explorer.vit_image_size_spin.setValue(224)
+    explorer.vit_image_size_spin.setValue(294)
     f5.addRow("Image size", explorer.vit_image_size_spin)
 
     explorer.vit_batch_size_spin = QSpinBox()
